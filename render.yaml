@@ -1,0 +1,44 @@
+# ============================================================
+# render.yaml — Render.com deployment configuration
+# ============================================================
+# HOW TO DEPLOY:
+#   1. Push all files to a GitHub / GitLab repository.
+#   2. Go to https://dashboard.render.com → New → Web Service
+#   3. Connect your repo.  Render detects this file automatically.
+#   4. Click "Create Web Service".  First deploy takes ~3 minutes.
+#   5. Your app is live at https://<your-app-name>.onrender.com
+#
+# FREE TIER NOTES:
+#   - Free instances spin down after 15 min of inactivity.
+#   - First request after spin-down takes ~30 seconds (cold start).
+#   - 512 MB RAM, 0.1 CPU — sufficient for this simulation.
+# ============================================================
+
+services:
+  - type: web
+    name: flockai-simulation
+    runtime: python
+    plan: free                       # Render free tier
+
+    # Root directory (leave empty if render.yaml is in project root)
+    # rootDir: .
+
+    # Build command: install Python dependencies
+    buildCommand: pip install -r requirements.txt
+
+    # Start command: gunicorn WSGI server (more robust than flask dev server)
+    # $PORT is injected by Render automatically
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+
+    # Environment variables
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.0"
+      - key: FLASK_ENV
+        value: production
+
+    # Health check path — Render pings this to confirm the service is up
+    healthCheckPath: /health
+
+    # Auto-deploy whenever you push to the main branch
+    autoDeploy: true

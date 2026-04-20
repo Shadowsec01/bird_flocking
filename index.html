@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FlockAI — Bird Flocking Behaviour Simulation</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root{--sky:#0ea5e9;--sky-dk:#0284c7;--night:#0f172a;--dusk:#334155;--mist:#f0f9ff;--cloud:#e0f2fe;--border:#bae6fd;--white:#fff;--success:#16a34a;--warn:#d97706;--danger:#dc2626;--radius:16px;--shadow:0 2px 16px rgba(14,165,233,.12);--shadow-lg:0 8px 40px rgba(14,165,233,.18);--font-h:"Syne",sans-serif;--font-b:"Instrument Sans",sans-serif}
+    *,*::before,*::after{box-sizing:border-box}
+    body{font-family:var(--font-b);background:var(--white);color:var(--night);min-height:100vh;overflow-x:hidden}
+    h1,h2,h3,h4,h5,h6{font-family:var(--font-h)}
+    .sky-header{background:linear-gradient(160deg,#0f172a 0%,#0c4a6e 55%,#0ea5e9 100%);color:#fff;padding:36px 0 28px;position:relative;overflow:hidden}
+    .sky-header::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 20% 50%,rgba(14,165,233,.15) 0%,transparent 60%),radial-gradient(circle at 80% 20%,rgba(255,255,255,.06) 0%,transparent 50%);pointer-events:none}
+    .sky-header h1{font-size:clamp(1.7rem,4vw,2.5rem);font-weight:800;letter-spacing:-.5px;line-height:1.15}
+    .model-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:99px;padding:4px 14px;font-size:.78rem;font-weight:500}
+    .dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:#64748b}
+    .dot.online{background:#22c55e;animation:blink 2s infinite}
+    .dot.offline{background:#ef4444}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+    .student-card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:var(--radius);padding:16px 20px;backdrop-filter:blur(8px)}
+    .student-card .lbl{font-size:.68rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;opacity:.65}
+    .student-card .val{font-weight:600;font-size:.95rem;color:#fff}
+    .main-wrap{padding:24px 0 48px}
+    .canvas-wrap{background:#fff;border:1.5px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;position:relative}
+    #flockCanvas{display:block;width:100%;height:auto;cursor:crosshair;background:linear-gradient(180deg,#f0f9ff 0%,#e0f2fe 100%)}
+    .canvas-overlay{position:absolute;top:10px;left:12px;display:flex;gap:8px;flex-wrap:wrap}
+    .frame-badge{background:rgba(15,23,42,.55);color:#fff;border-radius:8px;padding:3px 10px;font-size:.75rem;font-weight:600;backdrop-filter:blur(4px)}
+    .side-panel{display:flex;flex-direction:column;gap:16px}
+    .card-block{background:var(--white);border:1.5px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px}
+    .card-block h6{font-size:.82rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--sky-dk);margin-bottom:14px}
+    .rule-slider{-webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:99px;background:var(--cloud);outline:none;cursor:pointer}
+    .rule-slider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--sky);cursor:pointer;box-shadow:0 1px 4px rgba(14,165,233,.4)}
+    .slider-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+    .slider-row label{font-size:.8rem;font-weight:600;width:90px;color:var(--dusk);flex-shrink:0}
+    .slider-val{font-size:.8rem;font-weight:700;color:var(--sky-dk);width:32px;text-align:right;flex-shrink:0}
+    .metric-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--cloud);font-size:.85rem}
+    .metric-row:last-child{border-bottom:none}
+    .metric-lbl{color:var(--dusk);font-weight:500}
+    .metric-val{font-weight:700;color:var(--night)}
+    .order-bar{height:6px;border-radius:99px;background:var(--cloud);overflow:hidden;margin-top:4px}
+    .order-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--sky),#6366f1);transition:width .4s ease}
+    .knn-badge{border-radius:10px;padding:4px 12px;font-size:.78rem;font-weight:700;display:inline-block}
+    .knn-highly_ordered{background:#dcfce7;color:#166534}
+    .knn-flocking{background:#dbeafe;color:#1e40af}
+    .knn-transitional{background:#fef9c3;color:#854d0e}
+    .knn-dispersed{background:#fee2e2;color:#991b1b}
+    .knn-wandering{background:#f1f5f9;color:#475569}
+    .knn-model_not_loaded{background:#f1f5f9;color:#94a3b8}
+    .btn-sky{background:var(--sky);color:#fff;border:none;border-radius:10px;padding:9px 20px;font-family:var(--font-b);font-size:.88rem;font-weight:600;cursor:pointer;transition:background .2s,transform .1s;display:inline-flex;align-items:center;gap:6px}
+    .btn-sky:hover{background:var(--sky-dk)}
+    .btn-sky:active{transform:scale(.96)}
+    .btn-sky:disabled{opacity:.5;cursor:not-allowed}
+    .btn-ghost{background:none;color:var(--sky-dk);border:1.5px solid var(--border);border-radius:10px;padding:8px 16px;font-family:var(--font-b);font-size:.85rem;font-weight:600;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
+    .btn-ghost:hover{background:var(--mist);border-color:var(--sky)}
+    .action-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .nav-tabs .nav-link{font-family:var(--font-b);font-size:.85rem;font-weight:600;color:var(--dusk);border:none;border-bottom:2px solid transparent;border-radius:0;padding:9px 16px}
+    .nav-tabs .nav-link.active{color:var(--sky-dk);border-bottom-color:var(--sky);background:none}
+    .nav-tabs{border-bottom:1.5px solid var(--border)}
+    .dataset-table{font-size:.78rem;white-space:nowrap}
+    .dataset-table th{background:var(--mist);font-weight:700;color:var(--sky-dk);font-size:.72rem;letter-spacing:.05em;text-transform:uppercase}
+    .toast-wrap{position:fixed;top:1rem;right:1rem;z-index:9999}
+    .flock-toast{min-width:240px;padding:11px 16px;border-radius:10px;color:#fff;font-size:.85rem;font-weight:500;box-shadow:var(--shadow-lg);animation:slideIn .25s ease;margin-bottom:8px}
+    @keyframes slideIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+    footer{background:var(--mist);border-top:1.5px solid var(--border);padding:20px 0;font-size:.82rem;color:var(--dusk)}
+    @media(max-width:991px){#flockCanvas{min-height:260px}.side-panel{flex-direction:row;flex-wrap:wrap}.card-block{flex:1 1 calc(50% - 8px);min-width:200px}}
+    @media(max-width:576px){.sky-header{padding:24px 0 18px}.card-block{flex:1 1 100%}}
+  </style>
+</head>
+<body>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<!-- HEADER -->
+<div class="sky-header">
+  <div class="container">
+    <div class="row align-items-center g-3">
+      <div class="col-lg-7">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="dot" id="statusDot"></span>
+          <span id="statusText" style="font-size:.8rem;opacity:.8">Connecting…</span>
+        </div>
+        <h1 class="mb-2">
+          <span style="opacity:.6;font-size:.6em;display:block;font-weight:700;letter-spacing:.15em;text-transform:uppercase;margin-bottom:2px">FlockAI</span>
+          Bird Flocking Behaviour<br/>Simulation System
+        </h1>
+        <p style="opacity:.8;font-size:.93rem;margin-bottom:14px;max-width:480px">
+          Real-time emergent AI using <strong>Reynolds' Boid Rules</strong> and a trained <strong>K-Nearest Neighbours</strong> classifier.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          <span class="model-pill"><i class="bi bi-stars"></i>Reynolds' 3 Rules (Emergent AI)</span>
+          <span class="model-pill"><i class="bi bi-cpu"></i>KNN Classifier (Supervised ML)</span>
+          <span class="model-pill"><i class="bi bi-bar-chart-line"></i>Order Parameter Φ</span>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="student-card">
+          <div style="font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--sky);margin-bottom:8px">
+            <i class="bi bi-person-badge me-1"></i>Student Record
+          </div>
+          <div class="row g-2">
+            <div class="col-12"><div class="lbl">Full Name</div><div class="val" id="sName">Loading…</div></div>
+            <div class="col-6"><div class="lbl">Reg. Number</div><div class="val" id="sReg">—</div></div>
+            <div class="col-6"><div class="lbl">Department</div><div class="val" id="sDept">—</div></div>
+            <div class="col-12"><div class="lbl">Course / Project</div><div class="val" id="sCourse" style="font-size:.82rem">—</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="container main-wrap">
+  <ul class="nav nav-tabs mb-3" id="mainTabs">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabSim"><i class="bi bi-play-circle me-1"></i>Simulation</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLearn"><i class="bi bi-mortarboard me-1"></i>How It Works</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabData"><i class="bi bi-table me-1"></i>Dataset</button></li>
+  </ul>
+
+  <div class="tab-content">
+
+    <!-- TAB: SIMULATION -->
+    <div class="tab-pane fade show active" id="tabSim">
+      <div class="row g-3">
+        <div class="col-lg-8">
+          <div class="canvas-wrap">
+            <canvas id="flockCanvas" width="800" height="550"></canvas>
+            <div class="canvas-overlay">
+              <span class="frame-badge" id="frameBadge">Frame 0</span>
+              <span class="frame-badge" id="knnBadge">KNN: —</span>
+            </div>
+          </div>
+          <p class="text-muted mt-2" style="font-size:.78rem"><i class="bi bi-cursor me-1"></i>Click the canvas to spawn a boid. Use sliders to tune the three Reynolds rules.</p>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="side-panel">
+
+            <!-- Analytics -->
+            <div class="card-block">
+              <h6><i class="bi bi-graph-up me-1"></i>Live Analytics</h6>
+              <div class="metric-row"><span class="metric-lbl">Order Parameter Φ</span><span class="metric-val" id="mOrder">—</span></div>
+              <div class="order-bar"><div class="order-fill" id="orderBar" style="width:0%"></div></div>
+              <div class="mt-2">
+                <div class="metric-row"><span class="metric-lbl">Avg Speed</span><span class="metric-val" id="mSpeed">—</span></div>
+                <div class="metric-row"><span class="metric-lbl">Flock Radius</span><span class="metric-val" id="mRadius">—</span></div>
+                <div class="metric-row"><span class="metric-lbl">Neighbour Density</span><span class="metric-val" id="mDensity">—</span></div>
+                <div class="metric-row"><span class="metric-lbl">Active Boids</span><span class="metric-val" id="mBoids">—</span></div>
+                <div class="metric-row" style="border:none;padding-bottom:0"><span class="metric-lbl">KNN State</span><span id="mKnn">—</span></div>
+              </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="card-block">
+              <h6><i class="bi bi-sliders me-1"></i>Reynolds' Rule Weights</h6>
+              <div class="slider-row">
+                <label><i class="bi bi-arrows-angle-contract"></i> Separation</label>
+                <input type="range" class="rule-slider" id="sSep" min="0" max="3" step="0.05" value="1.4"/>
+                <span class="slider-val" id="vSep">1.4</span>
+              </div>
+              <div class="slider-row">
+                <label><i class="bi bi-arrow-repeat"></i> Alignment</label>
+                <input type="range" class="rule-slider" id="sAli" min="0" max="3" step="0.05" value="1.0"/>
+                <span class="slider-val" id="vAli">1.0</span>
+              </div>
+              <div class="slider-row">
+                <label><i class="bi bi-bullseye"></i> Cohesion</label>
+                <input type="range" class="rule-slider" id="sCoh" min="0" max="3" step="0.05" value="0.85"/>
+                <span class="slider-val" id="vCoh">0.85</span>
+              </div>
+              <div class="slider-row mt-1">
+                <label><i class="bi bi-grid-3x3-gap"></i> Boid Count</label>
+                <input type="range" class="rule-slider" id="sCount" min="5" max="120" step="1" value="40"/>
+                <span class="slider-val" id="vCount">40</span>
+              </div>
+              <button class="btn-sky w-100 mt-2 justify-content-center" id="applyBtn"><i class="bi bi-check2"></i>Apply</button>
+            </div>
+
+            <!-- Actions -->
+            <div class="card-block">
+              <h6><i class="bi bi-lightning me-1"></i>Actions</h6>
+              <div class="action-grid">
+                <button class="btn-ghost" id="btnReset"><i class="bi bi-arrow-counterclockwise"></i>Reset</button>
+                <button class="btn-ghost" id="btnScatter"><i class="bi bi-fullscreen-exit"></i>Scatter</button>
+                <button class="btn-ghost" id="btnAdd"><i class="bi bi-plus-circle"></i>Add Boid</button>
+                <button class="btn-ghost" id="btnRemove"><i class="bi bi-dash-circle"></i>Remove</button>
+              </div>
+              <div class="mt-3">
+                <button class="btn-sky w-100 justify-content-center" id="btnTrain"><i class="bi bi-cpu"></i>Train KNN Model</button>
+                <div id="trainResult" class="mt-2 d-none" style="font-size:.8rem;background:var(--mist);border-radius:8px;padding:8px 12px"></div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: HOW IT WORKS -->
+    <div class="tab-pane fade" id="tabLearn">
+      <div class="row g-3">
+        <div class="col-md-6 col-lg-4">
+          <div class="card-block h-100">
+            <h6 style="color:#16a34a"><i class="bi bi-arrows-angle-contract me-1"></i>Rule 1: Separation</h6>
+            <p style="font-size:.88rem;color:var(--dusk);margin-bottom:10px">Each boid steers <strong>away</strong> from neighbours within the separation range. The repulsion is inversely proportional to distance — closer neighbours produce a stronger push. Prevents collisions.</p>
+            <div style="background:#dcfce7;border-radius:8px;padding:8px 12px;font-size:.8rem;font-family:monospace;color:#166534">steer += (my_pos − nbr_pos) / distance</div>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="card-block h-100">
+            <h6 style="color:#1d4ed8"><i class="bi bi-arrow-repeat me-1"></i>Rule 2: Alignment</h6>
+            <p style="font-size:.88rem;color:var(--dusk);margin-bottom:10px">Each boid steers toward the <strong>average heading</strong> of its neighbours. This velocity-matching is what creates the "one-unit" movement seen in starling murmurations and CGI crowd simulations.</p>
+            <div style="background:#dbeafe;border-radius:8px;padding:8px 12px;font-size:.8rem;font-family:monospace;color:#1e40af">steer += mean(neighbour_velocities) − my_vel</div>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="card-block h-100">
+            <h6 style="color:#7c3aed"><i class="bi bi-bullseye me-1"></i>Rule 3: Cohesion</h6>
+            <p style="font-size:.88rem;color:var(--dusk);margin-bottom:10px">Each boid steers toward the <strong>center of mass</strong> of its local group, keeping the flock together. Combined with separation it produces the tight-but-not-colliding cluster shape.</p>
+            <div style="background:#ede9fe;border-radius:8px;padding:8px 12px;font-size:.8rem;font-family:monospace;color:#5b21b6">steer += center_of_mass − my_position</div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="card-block h-100">
+            <h6><i class="bi bi-cpu me-1"></i>AI Model 2: K-Nearest Neighbours</h6>
+            <p style="font-size:.88rem;color:var(--dusk)">A <strong>KNN classifier (k=5)</strong> is trained on <code>flocking_dataset.csv</code> to predict the flock's behavioural state from three aggregate features:</p>
+            <ul style="font-size:.85rem;color:var(--dusk)">
+              <li><strong>Density</strong> — avg neighbours visible per boid</li>
+              <li><strong>Speed</strong> — mean speed across the flock</li>
+              <li><strong>Radius</strong> — spatial spread of the flock</li>
+            </ul>
+            <p style="font-size:.85rem;color:var(--dusk);margin-bottom:0">Predicted states: <span class="knn-badge knn-highly_ordered">highly_ordered</span> <span class="knn-badge knn-flocking">flocking</span> <span class="knn-badge knn-transitional">transitional</span> <span class="knn-badge knn-dispersed">dispersed</span> <span class="knn-badge knn-wandering">wandering</span></p>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="card-block h-100">
+            <h6><i class="bi bi-rulers me-1"></i>Order Parameter Φ</h6>
+            <p style="font-size:.88rem;color:var(--dusk)">The order parameter Φ ∈ [0,1] quantifies velocity alignment across the whole flock:</p>
+            <div style="background:var(--mist);border-radius:8px;padding:8px 14px;font-family:monospace;font-size:.85rem;color:var(--sky-dk);margin-bottom:12px">Φ = | (1/N) Σ v̂ᵢ |</div>
+            <ul style="font-size:.85rem;color:var(--dusk);margin-bottom:0">
+              <li><strong>Φ → 1.0</strong>: all birds fly in the same direction (perfect order)</li>
+              <li><strong>Φ → 0.0</strong>: birds fly in random directions (chaos)</li>
+            </ul>
+          </div>
+        </div>
+        <div class="col-12">
+          <div class="card-block">
+            <h6><i class="bi bi-diagram-3 me-1"></i>System Architecture</h6>
+            <pre style="background:var(--mist);border-radius:10px;padding:16px;font-size:.78rem;margin:0;overflow-x:auto;color:var(--night)">Browser (Canvas + Controls)
+      │   requestAnimationFrame → fetch /step  (~30×/sec)
+      ▼
+Flask REST API  (app.py)
+      │
+      └─▶ /step → FlockSimulation.step()
+                      │
+            ┌─────────┴──────────────────────┐
+            │  For each Boid (boid_model.py): │
+            │    1. Find neighbours (vision)  │
+            │    2. Separation steering force │ ← Reynolds Rule 1
+            │    3. Alignment  steering force │ ← Reynolds Rule 2
+            │    4. Cohesion   steering force │ ← Reynolds Rule 3
+            │    5. Update vel + pos (toroid) │
+            └─────────┬──────────────────────┘
+                      │
+            compute_analytics()
+                      │
+            KNN.predict(density, speed, radius) → state label
+                      │
+            JSON  →  canvas.drawBoids() + dashboard update</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: DATASET -->
+    <div class="tab-pane fade" id="tabData">
+      <div class="card-block">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="mb-0"><i class="bi bi-table me-1"></i>Training Dataset — flocking_dataset.csv</h6>
+          <button class="btn-ghost" id="btnLoadData"><i class="bi bi-arrow-clockwise me-1"></i>Load Preview</button>
+        </div>
+        <p style="font-size:.85rem;color:var(--dusk)">1,500 rows × 10 columns. Each row records one boid's state at one simulation step. The KNN model aggregates per-step statistics (density, speed, radius) as training features.</p>
+        <div class="table-responsive">
+          <table class="table table-sm dataset-table">
+            <thead><tr id="dataHead"></tr></thead>
+            <tbody id="dataBody"><tr><td colspan="10" class="text-muted text-center py-4">Click <strong>Load Preview</strong> to display the dataset.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container d-flex flex-column flex-md-row align-items-center justify-content-between gap-2">
+    <span><strong>FlockAI</strong> — Reynolds' Boid Simulation &amp; KNN Classifier</span>
+    <span>Flask · scikit-learn · NumPy · Bootstrap 5.3 · Python 3.13+</span>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  "use strict";
+  /* ─────────────────────────────────────────────
+     FlockAI Frontend JavaScript
+     ─────────────────────────────────────────────
+     Sections:
+       1. CONFIG
+       2. CANVAS RENDERER  – draws boids as triangles
+       3. ANIMATION LOOP   – fetch /step → render
+       4. DASHBOARD        – update metric panel
+       5. CONTROLS         – sliders + apply button
+       6. ACTIONS          – reset/scatter/add/remove
+       7. KNN TRAINING     – POST /train
+       8. DATASET          – GET /dataset → table
+       9. STUDENT INFO     – GET /student
+      10. HEALTH CHECK
+      11. TOASTS
+  ───────────────────────────────────────────── */
+
+  /* 1. CONFIG */
+  const API      = "";           /* empty = same origin (Flask serves HTML) */
+  const FRAME_MS = 33;           /* ~30fps */
+  const canvas   = document.getElementById("flockCanvas");
+  const ctx      = canvas.getContext("2d");
+  let lastFrame  = 0;
+
+  /* 2. CANVAS RENDERER
+     Each boid is drawn as a filled triangle pointing in its heading direction.
+     A triangle tip shows the direction of travel — much more informative than
+     a dot. We use canvas save/translate/rotate/restore for clean transforms. */
+  function drawBoid(b) {
+    const angle = Math.atan2(b.vy, b.vx);
+    const sz    = 7;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo( sz*1.8,  0);
+    ctx.lineTo(-sz,      sz*.7);
+    ctx.lineTo(-sz*.5,   0);
+    ctx.lineTo(-sz,     -sz*.7);
+    ctx.closePath();
+    ctx.fillStyle   = b.colour || "#0ea5e9";
+    ctx.globalAlpha = 0.88;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.5)";
+    ctx.lineWidth   = 0.8;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderState(state) {
+    /* Scale canvas buffer to device pixel ratio for crisp rendering */
+    const dpr = window.devicePixelRatio || 1;
+    const W   = canvas.clientWidth;
+    const H   = canvas.clientHeight;
+    if (canvas.width !== W*dpr || canvas.height !== H*dpr) {
+      canvas.width  = W*dpr;
+      canvas.height = H*dpr;
+      ctx.scale(dpr, dpr);
+    }
+    /* Sky gradient background */
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,"#f0f9ff"); g.addColorStop(1,"#e0f2fe");
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    /* Faint grid */
+    ctx.strokeStyle="rgba(186,230,253,.4)"; ctx.lineWidth=.5;
+    for(let x=0;x<W;x+=60){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+    for(let y=0;y<H;y+=60){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+    /* Draw boids (scale from sim coords 800x550 to canvas display size) */
+    const sx=W/800, sy=H/550;
+    (state.boids||[]).forEach(b => drawBoid({...b, x:b.x*sx, y:b.y*sy}));
+  }
+
+  /* 3. ANIMATION LOOP
+     requestAnimationFrame calls tick() continuously.
+     We throttle to FRAME_MS to avoid overwhelming the Python server.
+     Each tick: fetch /step → render → update dashboard. */
+  async function tick(ts) {
+    if (ts - lastFrame >= FRAME_MS) {
+      lastFrame = ts;
+      try {
+        const r = await fetch(`${API}/step`);
+        if (!r.ok) throw new Error();
+        const s = await r.json();
+        renderState(s);
+        updateDashboard(s);
+      } catch { await sleep(1000); }
+    }
+    requestAnimationFrame(tick);
+  }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  /* 4. DASHBOARD – push analytics values to DOM */
+  function updateDashboard(state) {
+    const a = state.analytics || {};
+    set("frameBadge", `Frame ${state.frame||0}`);
+    set("mOrder",   fmt(a.order_parameter, 3));
+    set("mSpeed",   fmt(a.avg_speed, 2));
+    set("mRadius",  fmt(a.flock_radius, 1));
+    set("mDensity", fmt(a.neighbour_density, 1));
+    set("mBoids",   a.num_boids||"—");
+    /* Order parameter progress bar */
+    document.getElementById("orderBar").style.width = Math.round((a.order_parameter||0)*100)+"%";
+    /* KNN state coloured badge */
+    const st   = (a.knn_state||"—").replace(/\s+/g,"_");
+    const kEl  = document.getElementById("mKnn");
+    kEl.innerHTML = `<span class="knn-badge knn-${st}">${a.knn_state||"—"}</span>`;
+    set("knnBadge", `KNN: ${a.knn_state||"—"}`);
+  }
+  const fmt = (v,d) => v!=null ? Number(v).toFixed(d) : "—";
+  const set = (id,v) => { const e=document.getElementById(id); if(e) e.textContent=v; };
+
+  /* 5. CONTROLS – slider display + apply */
+  ["Sep","Ali","Coh","Count"].forEach(n => {
+    const sl = document.getElementById("s"+n);
+    const vl = document.getElementById("v"+n);
+    sl.addEventListener("input", () => vl.textContent = sl.value);
+  });
+  document.getElementById("applyBtn").addEventListener("click", async () => {
+    try {
+      const r = await post("/control",{
+        sep:      +document.getElementById("sSep").value,
+        ali:      +document.getElementById("sAli").value,
+        coh:      +document.getElementById("sCoh").value,
+        num_boids:+document.getElementById("sCount").value,
+      });
+      toast(`Weights applied — ${r.num_boids} boids`,"sky");
+    } catch { toast("Control update failed","danger"); }
+  });
+
+  /* 6. ACTIONS */
+  async function sendAction(act, value) {
+    try {
+      const body = {action:act};
+      if (value!=null) body.value=value;
+      const r = await post("/action", body);
+      if (r.error) { toast(r.error,"danger"); return; }
+      toast(`${act} executed`,"sky");
+    } catch { toast("Action failed","danger"); }
+  }
+  document.getElementById("btnReset").onclick   = () => sendAction("reset");
+  document.getElementById("btnScatter").onclick = () => sendAction("scatter");
+  document.getElementById("btnAdd").onclick     = () => sendAction("add");
+  document.getElementById("btnRemove").onclick  = () => sendAction("remove");
+  /* Click-to-spawn boid */
+  canvas.addEventListener("click", () => sendAction("add"));
+
+  /* 7. KNN TRAINING */
+  document.getElementById("btnTrain").addEventListener("click", async () => {
+    const btn = document.getElementById("btnTrain");
+    const res = document.getElementById("trainResult");
+    btn.disabled=true;
+    btn.innerHTML=`<span class="spinner-border spinner-border-sm me-2"></span>Training…`;
+    try {
+      const d = await post("/train",{});
+      if (d.error){ toast(d.error,"danger"); return; }
+      res.classList.remove("d-none");
+      res.innerHTML=`<strong>KNN Trained ✓</strong> — Accuracy: <strong style="color:var(--success)">${d.accuracy}%</strong> | Samples: ${d.num_samples} | k=${d.k}<br/>Classes: ${(d.classes||[]).join(", ")}`;
+      toast(`KNN accuracy: ${d.accuracy}%`,"success");
+    } catch { toast("Training failed","danger"); }
+    finally { btn.disabled=false; btn.innerHTML=`<i class="bi bi-cpu"></i>Train KNN Model`; }
+  });
+
+  /* 8. DATASET PREVIEW */
+  document.getElementById("btnLoadData").addEventListener("click", async () => {
+    try {
+      const r    = await fetch(`${API}/dataset`);
+      const data = await r.json();
+      if (data.error){ toast(data.error,"danger"); return; }
+      const rows = data.rows||[];
+      if(!rows.length) return;
+      const keys = Object.keys(rows[0]);
+      document.getElementById("dataHead").innerHTML = keys.map(k=>`<th>${k}</th>`).join("");
+      document.getElementById("dataBody").innerHTML = rows.map(r=>`<tr>${keys.map(k=>`<td>${r[k]??""}</td>`).join("")}</tr>`).join("");
+      toast("Dataset loaded","sky");
+    } catch { toast("Failed to load dataset","danger"); }
+  });
+
+  /* 9. STUDENT INFO — GET /student and populate header card */
+  async function fetchStudent() {
+    try {
+      const r=await fetch(`${API}/student`); const d=await r.json();
+      set("sName", d.full_name||"—");
+      set("sReg",  d.reg_number||"—");
+      set("sDept", d.department||"—");
+      set("sCourse",(d.course||"")+(d.project?" · "+d.project:""));
+    } catch { set("sName","Could not load info"); }
+  }
+
+  /* 10. HEALTH CHECK + INIT */
+  async function init() {
+    try {
+      const r=await fetch(`${API}/health`); const d=await r.json();
+      document.getElementById("statusDot").className="dot online";
+      document.getElementById("statusText").textContent=
+              `Server Online · ${d.num_boids} boids · KNN ${d.knn_ready?"ready":"not trained"}`;
+      /* Sync sliders */
+      const sn=await (await fetch(`${API}/snapshot`)).json();
+      [["sSep","vSep",sn.w_sep||1.4],["sAli","vAli",sn.w_ali||1.0],
+        ["sCoh","vCoh",sn.w_coh||0.85],["sCount","vCount",sn.num_boids||40]].forEach(([s,v,val])=>{
+        document.getElementById(s).value=val;
+        document.getElementById(v).textContent=val;
+      });
+      requestAnimationFrame(tick);
+    } catch {
+      document.getElementById("statusDot").className="dot offline";
+      document.getElementById("statusText").textContent="Server offline — run: python app.py";
+      toast("Backend not reachable. Run: python app.py","danger");
+    }
+    fetchStudent();
+  }
+
+  /* 11. TOASTS */
+  function toast(msg, type="sky") {
+    const c={sky:"#0284c7",success:"#16a34a",danger:"#dc2626",warning:"#d97706"};
+    const id="t"+Date.now();
+    document.getElementById("toastWrap").insertAdjacentHTML("beforeend",
+            `<div id="${id}" class="flock-toast" style="background:${c[type]||c.sky}">${esc(msg)}<span onclick="this.parentElement.remove()" style="float:right;cursor:pointer;opacity:.7;margin-left:10px">✕</span></div>`);
+    setTimeout(()=>document.getElementById(id)?.remove(),3500);
+  }
+  const esc=s=>{const d=document.createElement("div");d.appendChild(document.createTextNode(String(s)));return d.innerHTML};
+
+  /* Shared fetch POST helper */
+  async function post(url, body) {
+    const r = await fetch(`${API}${url}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    return r.json();
+  }
+
+  init();
+</script>
+</body>
+</html>
